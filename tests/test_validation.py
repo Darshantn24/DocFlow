@@ -14,7 +14,7 @@ from docflow.validation import validate_financial_amounts
 from docflow.validation import validate_invoice_total
 from docflow.validation import validate_required_fields
 from docflow.validation import validate_evidence
-
+from docflow.validation import validate_invoice
 
 def test_create_passed_validation_result():
 
@@ -372,3 +372,33 @@ def test_missing_value_skips_evidence_check(invoice_factory):
     result = next(r for r in results if "Invoice_Number" in r.rule_name)
 
     assert result.status == ValidationStatus.SKIPPED
+
+
+
+def test_validate_invoice_returns_all_results(invoice_factory):
+
+    results = validate_invoice(invoice_factory())
+
+    assert len(results) == 17
+
+    rule_ids = {result.rule_id for result in results}
+
+    assert rule_ids == {"V1", "V3", "V4", "V9", "V11", "V13"}
+
+
+def test_validate_invoice_detects_multiple_errors(invoice_factory):
+
+    invoice = invoice_factory(
+        subtotal=Decimal("-100.00"),
+        tax=Decimal("18.00"),
+        total=Decimal("500.00")
+    )
+
+    results = validate_invoice(invoice)
+
+    failed_results = [
+        result for result in results
+        if result.status == ValidationStatus.FAILED
+    ]
+
+    assert len(failed_results) >= 2

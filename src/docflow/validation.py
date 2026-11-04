@@ -310,3 +310,28 @@ def validate_evidence(invoice: Invoice) -> list[ValidationResult]:
         ))
 
     return results
+
+
+def validate_invoice(invoice: Invoice) -> list[ValidationResult]:
+
+    results = []
+
+    # V1 - Invoice date
+    results.append(validate_invoice_date(invoice))
+
+    # V3 - Currency
+    results.append(validate_currency(invoice))
+
+    # V4 - Financial amounts
+    results.extend(validate_financial_amounts(invoice))
+
+    # V9 - Invoice total consistency
+    results.append(validate_invoice_total(invoice))
+
+    # V11 - Required fields
+    results.extend(validate_required_fields(invoice))
+
+    # V13 - Evidence and provenance
+    results.extend(validate_evidence(invoice))
+
+    return results
