@@ -1,3 +1,7 @@
 pydantic
 pytest
 pycountry
+pymupdf
+pillow
+opencv-python
+pytesseract
