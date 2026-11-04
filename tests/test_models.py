@@ -9,7 +9,14 @@ from decimal import Decimal
 
 from docflow.invoice import Invoice
 
-def create_test_invoice(currency=None):
+
+def create_test_invoice(
+    currency=None,
+    invoice_number="INV-2026-001",
+    subtotal=Decimal("10000.00"),
+    tax=Decimal("1800.00"),
+    total=Decimal("11800.00")
+):
 
     if currency is None:
         currency = FieldMetadata[str](
@@ -20,32 +27,54 @@ def create_test_invoice(currency=None):
 
     return Invoice(
         invoice_number=FieldMetadata[str](
-            value="INV-2026-001",
-            status=FieldStatus.PRESENT,
-            provenance=Provenance.EXTRACTED
+            value=invoice_number,
+            status=(
+                FieldStatus.PRESENT
+                if invoice_number is not None
+                else FieldStatus.ABSENT
+            ),
+            provenance=(
+                Provenance.EXTRACTED
+                if invoice_number is not None
+                else Provenance.NONE
+            )
         ),
+
         invoice_date=FieldMetadata[date](
             value=date(2026, 11, 4),
             status=FieldStatus.PRESENT,
             provenance=Provenance.EXTRACTED
         ),
+
         currency=currency,
+
         subtotal=FieldMetadata[Decimal](
-            value=Decimal("10000.00"),
+            value=subtotal,
             status=FieldStatus.PRESENT,
             provenance=Provenance.EXTRACTED
         ),
+
         tax=FieldMetadata[Decimal](
-            value=Decimal("1800.00"),
-            status=FieldStatus.PRESENT,
-            provenance=Provenance.EXTRACTED
+            value=tax,
+            status=(
+                FieldStatus.PRESENT
+                if tax is not None
+                else FieldStatus.ABSENT
+            ),
+            provenance=(
+                Provenance.EXTRACTED
+                if tax is not None
+                else Provenance.NONE
+            )
         ),
+
         total=FieldMetadata[Decimal](
-            value=Decimal("11800.00"),
+            value=total,
             status=FieldStatus.PRESENT,
             provenance=Provenance.EXTRACTED
         )
     )
+
 
 def test_valid_confidence():
     metadata = FieldMetadata(
@@ -253,41 +282,14 @@ def test_create_valid_invoice():
     assert invoice.total.value == Decimal("11800.00")
 
 
-def test_invoice_total_mismatch_rejected():
+def test_invoice_total_mismatch_is_preserved():
+    invoice = create_test_invoice(
+        total=Decimal("12000.00")
+    )
 
-    with pytest.raises(ValidationError):
-        Invoice(
-            invoice_number=FieldMetadata[str](
-                value="INV-2026-002",
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            invoice_date=FieldMetadata[date](
-                value=date(2026, 11, 4),
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            currency=FieldMetadata[str](
-                value="INR",
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            subtotal=FieldMetadata[Decimal](
-                value=Decimal("10000.00"),
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            tax=FieldMetadata[Decimal](
-                value=Decimal("1800.00"),
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            total=FieldMetadata[Decimal](
-                value=Decimal("12000.00"),
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            )
-        )
+    assert invoice.total.value == Decimal("12000.00")
+    assert invoice.subtotal.value + invoice.tax.value != invoice.total.value
+
 
 
 def test_invoice_total_correct():
@@ -367,41 +369,11 @@ def test_missing_tax_remains_none():
 
 
 
-def test_invoice_missing_number_rejected():
+def test_invoice_missing_number_is_preserved():
+    invoice = create_test_invoice(invoice_number=None)
 
-    with pytest.raises(ValidationError):
-        Invoice(
-            invoice_number=FieldMetadata[str](
-                value=None,
-                status=FieldStatus.ABSENT,
-                provenance=Provenance.NONE
-            ),
-            invoice_date=FieldMetadata[date](
-                value=date(2026, 11, 4),
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            currency=FieldMetadata[str](
-                value="INR",
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            subtotal=FieldMetadata[Decimal](
-                value=Decimal("10000.00"),
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            tax=FieldMetadata[Decimal](
-                value=None,
-                status=FieldStatus.ABSENT,
-                provenance=Provenance.NONE
-            ),
-            total=FieldMetadata[Decimal](
-                value=Decimal("10000.00"),
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            )
-        )
+    assert invoice.invoice_number.value is None
+    assert invoice.invoice_number.status == FieldStatus.ABSENT
 
 def test_valid_currency_code():
     invoice = create_test_invoice()
@@ -409,18 +381,19 @@ def test_valid_currency_code():
     assert invoice.currency.value == "INR"
 
 
-def test_invalid_currency_format_rejected():
-    with pytest.raises(ValidationError):
-        create_test_invoice(
-            currency=FieldMetadata[str](
-                value="INDIA",
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            )
+def test_invalid_currency_format_is_preserved():
+    invoice = create_test_invoice(
+        currency=FieldMetadata[str](
+            value="INDIA",
+            status=FieldStatus.PRESENT,
+            provenance=Provenance.EXTRACTED
         )
+    )
+
+    assert invoice.currency.value == "INDIA"
 
 
-def test_currency_code_normalized_to_uppercase():
+def test_currency_code_is_not_normalized_in_model():
     invoice = create_test_invoice(
         currency=FieldMetadata[str](
             value="inr",
@@ -429,18 +402,19 @@ def test_currency_code_normalized_to_uppercase():
         )
     )
 
-    assert invoice.currency.value == "INR"
+    assert invoice.currency.value == "inr"
 
 
-def test_invalid_iso_currency_rejected():
-    with pytest.raises(ValidationError):
-        create_test_invoice(
-            currency=FieldMetadata[str](
-                value="XYZ",
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            )
+def test_invalid_iso_currency_is_preserved():
+    invoice = create_test_invoice(
+        currency=FieldMetadata[str](
+            value="XYZ",
+            status=FieldStatus.PRESENT,
+            provenance=Provenance.EXTRACTED
         )
+    )
+
+    assert invoice.currency.value == "XYZ"
 
 
 def test_valid_usd_currency():
@@ -455,93 +429,24 @@ def test_valid_usd_currency():
     assert invoice.currency.value == "USD"
 
 
-def test_negative_subtotal_rejected():
-    with pytest.raises(ValidationError):
-        create_test_invoice(
-            currency=FieldMetadata[str](
-                value="INR",
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            )
-        ).model_copy(
-            update={
-                "subtotal": FieldMetadata[Decimal](
-                    value=Decimal("-100.00"),
-                    status=FieldStatus.PRESENT,
-                    provenance=Provenance.EXTRACTED
-                )
-            }
-        )
+def test_negative_subtotal_is_preserved():
+
+    invoice = create_test_invoice(
+        subtotal=Decimal("-100.00"),
+        tax=Decimal("18.00"),
+        total=Decimal("-82.00")
+    )
+
+    assert invoice.subtotal.value == Decimal("-100.00")
+    assert invoice.total.value == Decimal("-82.00")
 
 
-def test_negative_subtotal_rejected():
+def test_negative_tax_is_preserved():
+    invoice = create_test_invoice(
+        tax=Decimal("-10.00"),
+        total=Decimal("90.00")
+    )
 
-    with pytest.raises(ValidationError):
-        Invoice(
-            invoice_number=FieldMetadata[str](
-                value="INV-2026-005",
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            invoice_date=FieldMetadata[date](
-                value=date(2026, 11, 4),
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            currency=FieldMetadata[str](
-                value="INR",
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            subtotal=FieldMetadata[Decimal](
-                value=Decimal("-100.00"),
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            tax=FieldMetadata[Decimal](
-                value=Decimal("18.00"),
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            total=FieldMetadata[Decimal](
-                value=Decimal("-82.00"),
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            )
-        )
+    assert invoice.tax.value == Decimal("-10.00")
 
-def test_negative_tax_rejected():
-    with pytest.raises(ValidationError):
-        Invoice(
-            invoice_number=FieldMetadata[str](
-                value="INV-2026-006",
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            invoice_date=FieldMetadata[date](
-                value=date(2026, 11, 4),
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            currency=FieldMetadata[str](
-                value="INR",
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            subtotal=FieldMetadata[Decimal](
-                value=Decimal("100.00"),
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            tax=FieldMetadata[Decimal](
-                value=Decimal("-10.00"),
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            ),
-            total=FieldMetadata[Decimal](
-                value=Decimal("90.00"),
-                status=FieldStatus.PRESENT,
-                provenance=Provenance.EXTRACTED
-            )
-        )
 
