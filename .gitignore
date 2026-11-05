@@ -27,3 +27,8 @@ htmlcov/
 # OS
 .DS_Store
 Thumbs.db
+
+
+# Private invoice samples
+data/sample_documents/*
+!data/sample_documents/.gitkeep

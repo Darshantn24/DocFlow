@@ -1,3 +1,4 @@
+
 from pathlib import Path
 
 import numpy as np
@@ -9,8 +10,10 @@ from docflow.routing import RoutingResult, route_document
 from docflow.ocr.document import load_document_image
 from docflow.ocr.preprocessing import preprocess_image
 from docflow.ocr.engine import OCRResult, extract_text
-from docflow.extraction import extract_invoice
-
+from docflow.extraction import (
+    extract_invoice,
+    needs_invoice_number_fallback,
+)
 
 class ProcessingResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -62,7 +65,24 @@ def process_document(
 
     ocr_result = extract_text(processed_image)
 
-    invoice = extract_invoice(ocr_result)
+    fallback_ocr_result = None
+
+    if needs_invoice_number_fallback(ocr_result):
+        fallback_image = preprocess_image(
+            image,
+            denoise=True,
+            threshold=False,
+        )
+
+        fallback_ocr_result = extract_text(
+            fallback_image,
+            config="--oem 3 --psm 11",
+        )
+
+    invoice = extract_invoice(
+        ocr_result,
+        fallback_ocr_result=fallback_ocr_result,
+    )
 
     result = process_invoice(invoice, confidence=None)
 

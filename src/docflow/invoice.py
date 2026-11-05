@@ -1,4 +1,3 @@
-
 from datetime import date
 from decimal import Decimal
 
@@ -8,7 +7,6 @@ from docflow.models import FieldMetadata
 
 
 class Invoice(BaseModel):
-
     model_config = ConfigDict(extra="forbid")
 
     invoice_number: FieldMetadata[str]
@@ -17,3 +15,6 @@ class Invoice(BaseModel):
     subtotal: FieldMetadata[Decimal]
     tax: FieldMetadata[Decimal]
     total: FieldMetadata[Decimal]
+
+    cgst: FieldMetadata[Decimal] | None = None
+    sgst: FieldMetadata[Decimal] | None = None

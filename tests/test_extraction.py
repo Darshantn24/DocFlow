@@ -1,9 +1,9 @@
 from docflow.ocr.engine import OCRResult, OCRWord
 from docflow.extraction import extract_invoice
 from docflow.enums import FieldStatus
+from docflow.extraction import needs_invoice_number_fallback
 
-
-def make_ocr(lines):
+def make_ocr(lines, confidence=95):
     words = []
     y = 20
 
@@ -14,7 +14,7 @@ def make_ocr(lines):
             words.append(
                 OCRWord(
                     text=text,
-                    confidence=95,
+                    confidence=confidence,
                     x=x,
                     y=y,
                     width=len(text) * 10,
@@ -33,7 +33,7 @@ def make_ocr(lines):
     return OCRResult(
         full_text="\n".join(lines),
         words=words,
-        mean_confidence=95,
+        mean_confidence=confidence,
         page_number=1,
         image_width=800,
         image_height=1000,
@@ -125,3 +125,33 @@ def test_extract_realistic_invoice_number():
     invoice = extract_invoice(ocr)
 
     assert invoice.invoice_number.value == "KPH/26-27/1708"
+
+
+def test_fallback_ocr_recovers_complete_invoice_number():
+    primary_ocr = make_ocr(
+        ["Invoice No: KPH/2"],
+        confidence=80,
+    )
+
+    fallback_ocr = make_ocr(
+        ["Invoice No: KPH/26-27/1708"],
+        confidence=95,
+    )
+
+    invoice = extract_invoice(
+        primary_ocr,
+        fallback_ocr_result=fallback_ocr,
+    )
+
+    assert invoice.invoice_number.value == "KPH/26-27/1708"
+
+def test_fallback_detector_identifies_truncated_invoice_number():
+    ocr = make_ocr(["Invoice No: KPH/2"])
+
+    assert needs_invoice_number_fallback(ocr) is True
+
+
+def test_fallback_detector_ignores_complete_invoice_number():
+    ocr = make_ocr(["Invoice No: KPH/26-27/1708"])
+
+    assert needs_invoice_number_fallback(ocr) is False
